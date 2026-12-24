@@ -54,7 +54,9 @@ import com.celzero.bravedns.net.go.GoVpnAdapter
 import com.celzero.bravedns.scheduler.WorkScheduler
 import com.celzero.bravedns.service.EventLogger
 import com.celzero.bravedns.service.PersistentState
+import com.celzero.bravedns.service.QuickSettingsTileHelper
 import com.celzero.bravedns.service.VpnController
+import com.celzero.bravedns.service.WireguardManager
 import com.celzero.bravedns.ui.BaseActivity
 import com.celzero.bravedns.ui.LauncherSwitcher
 import com.celzero.bravedns.ui.activity.AppLockActivity.Companion.APP_LOCK_ALIAS
@@ -141,6 +143,7 @@ class MiscSettingsActivity : BaseActivity(R.layout.activity_misc_settings),
     companion object {
         private const val SCHEME_PACKAGE = "package"
         const val THEME_CHANGED_RESULT = 24
+        const val EXTRA_OPEN_WG_TILE_PICKER = "OPEN_WG_TILE_PICKER"
         private const val KEY_THEME_CHANGE = "key_theme_change"
         private const val CLICK_DELAY_SHORT_MS = 500L
         private const val GO_LOG_LEVEL_EXTREME = 7
@@ -177,6 +180,10 @@ class MiscSettingsActivity : BaseActivity(R.layout.activity_misc_settings),
         initView()
         setupClickListeners()
         setupOnBackPressed()
+        if (intent.getBooleanExtra(EXTRA_OPEN_WG_TILE_PICKER, false)) {
+            intent.removeExtra(EXTRA_OPEN_WG_TILE_PICKER)
+            showWgTileConfigDialog()
+        }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
@@ -704,6 +711,10 @@ class MiscSettingsActivity : BaseActivity(R.layout.activity_misc_settings),
             openAutomationActivity()
         }
 
+        b.settingsWgTileRl.setOnClickListener {
+            showWgTileConfigDialog()
+        }
+
         b.settingsIpInfoRl.setOnClickListener {
             b.dvIpInfoSwitch.isChecked = !b.dvIpInfoSwitch.isChecked
         }
@@ -1059,6 +1070,83 @@ class MiscSettingsActivity : BaseActivity(R.layout.activity_misc_settings),
           logEvent("Automation settings opened")
       }
 
+    private fun updateWgTileSummary() {
+        val id = persistentState.wgTileConfigId
+        val text = when {
+            id == WireguardManager.INVALID_CONF_ID -> getString(R.string.wg_tile_no_config_selected)
+            else -> {
+                val mapping = WireguardManager.getConfigFilesById(id)
+                when {
+                    mapping == null -> getString(R.string.wg_tile_config_missing)
+                    mapping.name.isBlank() -> getString(R.string.wg_tile_config_id, id)
+                    else -> mapping.name
+                }
+            }
+        }
+        b.genSettingsWgTileDesc.text = text
+    }
+
+    private fun showWgTileConfigDialog() {
+        lifecycleScope.launch {
+            try {
+                WireguardManager.load(forceRefresh = false)
+            } catch (e: Exception) {
+                Logger.w(LOG_TAG_UI, "err loading wg configs for tile picker: ${e.message}", e)
+            }
+            if (isFinishing || isDestroyed) return@launch
+
+            val configs = WireguardManager.getAllMappings()
+                .filter { !it.oneWireGuard && WireguardManager.isValidConfig(it.id) }
+                .sortedBy { it.id }
+            val labels = ArrayList<String>(configs.size + 1)
+            labels.add(getString(R.string.wg_tile_none))
+            configs.forEach { mapping ->
+                val name = mapping.name.ifBlank { getString(R.string.wg_tile_config_id, mapping.id) }
+                labels.add(
+                    if (WireguardManager.canDisableConfig(mapping)) {
+                        name
+                    } else {
+                        getString(R.string.wg_tile_config_not_disableable, name)
+                    }
+                )
+            }
+            val currentId = persistentState.wgTileConfigId
+            val selectedIndex = configs.indexOfFirst { it.id == currentId }
+            val checked = if (selectedIndex >= 0) selectedIndex + 1 else 0
+
+            MaterialAlertDialogBuilder(this@MiscSettingsActivity, R.style.App_Dialog_NoDim)
+                .setTitle(R.string.wg_tile_select_title)
+                .setSingleChoiceItems(labels.toTypedArray(), checked) { dialog, which ->
+                    val selectedId = if (which == 0) {
+                        WireguardManager.INVALID_CONF_ID
+                    } else {
+                        configs[which - 1].id
+                    }
+                    dialog.dismiss()
+                    onWgTileTargetSelected(selectedId)
+                }
+                .setNegativeButton(R.string.lbl_cancel, null)
+                .show()
+        }
+    }
+
+    private fun onWgTileTargetSelected(selectedId: Int) {
+        persistentState.wgTileConfigId = selectedId
+        updateWgTileSummary()
+        QuickSettingsTileHelper.requestWgTileUpdate(this)
+        logEvent("WireGuard tile target set to id: $selectedId")
+        if (selectedId != WireguardManager.INVALID_CONF_ID) {
+            val addPromptShown = QuickSettingsTileHelper.requestAddWgTile(this)
+            if (!addPromptShown) {
+                Utilities.showToastUiCentered(
+                    this,
+                    getString(R.string.wg_tile_add_instructions),
+                    Toast.LENGTH_LONG
+                )
+            }
+        }
+    }
+
       private fun updateAutomationSummary() {
           val packages = AutomationActivity.parsePackages(persistentState.appTriggerPackages)
           if (packages.isEmpty()) {
@@ -1240,6 +1328,7 @@ class MiscSettingsActivity : BaseActivity(R.layout.activity_misc_settings),
     override fun onResume() {
         super.onResume()
         updateAutomationSummary()
+        updateWgTileSummary()
         showNewBadgeIfNeeded()
         // app notification permission android 13
         showEnableNotificationSettingIfNeeded()

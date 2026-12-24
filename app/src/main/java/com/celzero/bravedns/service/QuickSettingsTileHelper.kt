@@ -16,11 +16,17 @@ limitations under the License.
 
 package com.celzero.bravedns.service
 
+import android.app.StatusBarManager
 import android.app.UiModeManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.res.Configuration
+import android.graphics.drawable.Icon
+import android.os.Build
 import android.service.quicksettings.TileService
+import androidx.annotation.RequiresApi
+import androidx.core.content.ContextCompat
+import com.celzero.bravedns.R
 import com.celzero.bravedns.util.Logger
 import com.celzero.bravedns.util.Utilities
 
@@ -42,20 +48,63 @@ object QuickSettingsTileHelper {
         }
     }
 
-    // rebind the tile so onStartListening() can get its current state. tile
-    // updates pushed while the tile is not listening are silently dropped by
-    // SystemUI; without this push, the tile keeps showing its last state.
-    fun requestTileUpdate(context: Context) {
-        // TileService.requestListeningState() is API 24+; minSdk is 23.
-        if (!Utilities.isAtleastN()) return
+    @RequiresApi(Build.VERSION_CODES.N)
+    private fun requestTileListeningState(
+        context: Context,
+        serviceClass: Class<out TileService>,
+    ) {
         if (isTvDevice(context)) return
         try {
             TileService.requestListeningState(
                 context,
-                ComponentName(context, BraveTileService::class.java)
+                ComponentName(context, serviceClass)
             )
         } catch (e: Exception) {
             Logger.w(Logger.LOG_TAG_VPN, "Tile: err in requesting listening state", e)
+        }
+    }
+
+    // rebind the tiles so onStartListening() can get their current state. tile
+    // updates pushed while a tile is not listening are silently dropped by
+    // SystemUI; without this push, a tile keeps showing its last state.
+    fun requestTileUpdate(context: Context) {
+        // TileService.requestListeningState() is API 24+; minSdk is 23.
+        if (!Utilities.isAtleastN()) return
+        requestTileListeningState(context, BraveTileService::class.java)
+        requestTileListeningState(context, WgTileService::class.java)
+    }
+
+    fun requestWgTileUpdate(context: Context) {
+        if (!Utilities.isAtleastN()) return
+        requestTileListeningState(context, WgTileService::class.java)
+    }
+
+    /**
+     * Ask Android 13+ to show the system "add tile" prompt. Returns false below API 33 (or on
+     * failure); callers should then show the manual Quick Settings instructions.
+     */
+    fun requestAddWgTile(context: Context): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) return false
+        if (isTvDevice(context)) return false
+        return try {
+            requestAddWgTileApi33(context)
+            true
+        } catch (e: Exception) {
+            Logger.w(Logger.LOG_TAG_VPN, "Tile: err in requesting add tile", e)
+            false
+        }
+    }
+
+    @RequiresApi(Build.VERSION_CODES.TIRAMISU)
+    private fun requestAddWgTileApi33(context: Context) {
+        val statusBarManager = context.getSystemService(StatusBarManager::class.java) ?: return
+        statusBarManager.requestAddTileService(
+            ComponentName(context, WgTileService::class.java),
+            context.getString(R.string.wg_tile_label),
+            Icon.createWithResource(context, R.drawable.ic_wg_tile),
+            ContextCompat.getMainExecutor(context)
+        ) { result: Int ->
+            Logger.i(Logger.LOG_TAG_VPN, "Tile: add tile result: $result")
         }
     }
 }

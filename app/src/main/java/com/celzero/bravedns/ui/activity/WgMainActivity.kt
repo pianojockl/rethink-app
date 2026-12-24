@@ -78,6 +78,7 @@ class WgMainActivity :
 
     companion object {
         private val IMPORT_LAUNCH_INPUT = arrayOf("*/*")
+        const val EXTRA_WG_TILE_ERROR_RES = "WG_TILE_ERROR_RES"
     }
 
     private val tunnelFileImportResultLauncher =
@@ -178,6 +179,7 @@ class WgMainActivity :
         handleFrostEffectIfNeeded(persistentState.theme)
 
         init()
+        showTileErrorIfNeeded()
 
         if (isAtleastQ()) {
             val controller = WindowInsetsControllerCompat(window, window.decorView)
@@ -206,6 +208,13 @@ class WgMainActivity :
         observeConfig()
         observeDnsName()
         setupClickListeners()
+    }
+
+    private fun showTileErrorIfNeeded() {
+        val errorRes = intent.getIntExtra(EXTRA_WG_TILE_ERROR_RES, 0)
+        if (errorRes == 0) return
+        intent.removeExtra(EXTRA_WG_TILE_ERROR_RES)
+        Utilities.showToastUiCentered(this, getString(errorRes), Toast.LENGTH_LONG)
     }
 
     private fun setAdapter() {

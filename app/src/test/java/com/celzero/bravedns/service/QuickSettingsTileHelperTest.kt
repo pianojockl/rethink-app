@@ -32,6 +32,7 @@ import io.mockk.unmockkObject
 import io.mockk.unmockkStatic
 import io.mockk.verify
 import org.junit.After
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Rule
@@ -90,6 +91,41 @@ class QuickSettingsTileHelperTest {
                 ComponentName(context, BraveTileService::class.java)
             )
         }
+        verify(exactly = 1) {
+            TileService.requestListeningState(
+                context,
+                ComponentName(context, WgTileService::class.java)
+            )
+        }
+    }
+
+    @Test
+    fun `requestWgTileUpdate only rebinds the WireGuard tile`() {
+        mockkStatic(TileService::class)
+        mockkObject(Utilities)
+        every { Utilities.isAtleastN() } returns true
+        every { Utilities.isTvFlavour() } returns false
+        every { TileService.requestListeningState(any(), any()) } just Runs
+
+        QuickSettingsTileHelper.requestWgTileUpdate(context)
+
+        verify(exactly = 0) {
+            TileService.requestListeningState(
+                context,
+                ComponentName(context, BraveTileService::class.java)
+            )
+        }
+        verify(exactly = 1) {
+            TileService.requestListeningState(
+                context,
+                ComponentName(context, WgTileService::class.java)
+            )
+        }
+    }
+
+    @Test
+    fun `requestAddWgTile returns false below Android 13`() {
+        assertFalse(QuickSettingsTileHelper.requestAddWgTile(context))
     }
 
     @Test

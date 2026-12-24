@@ -639,6 +639,9 @@ class PersistentState(context: Context) : SimpleKrate(context), KoinComponent {
     // external automation for dns related actions (via broadcasts)
     var dnsTaskerAutomationEnabled by booleanPref(DNS_TASKER_AUTOMATION_ENABLED).withDefault<Boolean>(false)
 
+    // target config for the per-config WireGuard Quick Settings tile
+    var wgTileConfigId by intPref("wg_tile_config_id").withDefault<Int>(WireguardManager.INVALID_CONF_ID)
+
     // perform auto or manual network connectivity checks
     var performAutoNetworkConnectivityChecks by booleanPref(PERFORM_AUTO_NETWORK_CONNECTIVITY_CHECKS).withDefault<Boolean>(true)
 

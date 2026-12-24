@@ -389,6 +389,7 @@ object WireguardManager : KoinComponent {
             val proxyProvider = AppConfig.ProxyProvider.WIREGUARD
             appConfig.addProxy(proxyType, proxyProvider)
             VpnController.addWireGuardProxy(ID_WG_BASE + map.id)
+            QuickSettingsTileHelper.requestTileUpdate(applicationContext)
             Logger.i(LOG_TAG_PROXY, "enable wg config: ${map.id}, ${map.name}")
         }
     }
@@ -543,6 +544,7 @@ object WireguardManager : KoinComponent {
         }
         // directly remove the proxy from the tunnel, instead of calling updateTun
         io { VpnController.removeWireGuardProxy(newMap.id) }
+        QuickSettingsTileHelper.requestTileUpdate(applicationContext)
         Logger.i(LOG_TAG_PROXY, "disable wg config: ${newMap.id}, ${newMap.name}")
         return
     }
@@ -923,6 +925,10 @@ object WireguardManager : KoinComponent {
             if (config != null) configs.remove(config)
             WgHopManager.handleWgDelete(id)
         }
+        if (persistentState.wgTileConfigId == id) {
+            persistentState.wgTileConfigId = INVALID_CONF_ID
+            QuickSettingsTileHelper.requestWgTileUpdate(applicationContext)
+        }
     }
 
     suspend fun deleteAllConfigs() {
@@ -1026,6 +1032,7 @@ object WireguardManager : KoinComponent {
                 m.isSplitProxy
             )
         )
+        QuickSettingsTileHelper.requestWgTileUpdate(applicationContext)
     }
 
     suspend fun updateUseOnMobileNetworkConfig(id: Int, useMobileNw: Boolean) {
@@ -1277,6 +1284,7 @@ object WireguardManager : KoinComponent {
         if (file?.isActive == true) {
             VpnController.addWireGuardProxy(id = ID_WG_BASE + cfg.getId(), force = true)
         }
+        QuickSettingsTileHelper.requestWgTileUpdate(applicationContext)
     }
 
     private fun addOrUpdateConfigFileMapping(

@@ -2155,6 +2155,16 @@
     <string name="adv_taster_title" translatable="true">Automation</string>
     <string name="adv_taster_desc" translatable="true">Configure apps that can start or stop Rethink.</string>
 
+    <string name="wg_tile_label" translatable="true">Rethink WireGuard</string>
+    <string name="wg_tile_settings_title" translatable="true">WireGuard tile</string>
+    <string name="wg_tile_no_config_selected" translatable="true">No config selected</string>
+    <string name="wg_tile_config_missing" translatable="true">Selected config is missing</string>
+    <string name="wg_tile_config_id" translatable="true">Config #%1$d</string>
+    <string name="wg_tile_select_title" translatable="true">Choose WireGuard tile config</string>
+    <string name="wg_tile_none" translatable="true">None</string>
+    <string name="wg_tile_config_not_disableable" translatable="true">%1$s (cannot be stopped from tile)</string>
+    <string name="wg_tile_add_instructions" translatable="true">Open Quick Settings, tap Edit, and add the Rethink WireGuard tile.</string>
+
     <string name="top_active_conns" translatable="true">Top Active Connections</string>
 
     <string name="load_more" translatable="true">Load All</string>
